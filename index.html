@@ -45,6 +45,40 @@
            grid-template-areas:"stats stats" "budget formCard" "daily formCard" "expenses expenses"; }
     #formCard { position:sticky; top:16px; }
   }
+  .aviso { grid-column:1/-1; background:#ffe3e3; color:#b42323; border-radius:10px; padding:10px 14px; }
+  @media (max-width:640px) {
+    header { padding:12px 14px; } h1 { font-size:16px; }
+    main { padding:12px; gap:12px; }
+    .card { padding:14px; }
+    input, select, button { font-size:16px; }               /* evita el zoom automático de iPhone */
+    .stats { grid-template-columns:1fr 1fr; gap:8px; padding:12px; }
+    .stat { padding:10px 12px; } .stat b { font-size:22px; } .stat small { font-size:11px; }
+    form.grid { grid-template-columns:1fr 1fr; }
+    form.grid label:has(#f_concepto), form.grid label:has(#f_notas), form.grid label:has(button) { grid-column:1/-1; }
+    form.grid label:has(button) { font-size:0; } form.grid label:has(button) button { width:100%; padding:12px; }
+    input[type=date] { width:100%; min-height:42px; text-align:left; -webkit-appearance:none; appearance:none; }
+    /* Presupuesto por categoría como tarjetas */
+    #budget table thead { display:none; }
+    #budget table, #budget tbody, #budget tfoot { display:block; }
+    #budget tbody tr { display:grid; grid-template-columns:1fr 96px; gap:6px 10px; padding:10px 0; border-bottom:1px solid var(--line); }
+    #budget tbody td { border:none; padding:0; text-align:left; }
+    #budget .c-cat { align-self:center; font-weight:600; }
+    #budget .c-pre .budget-input { width:96px; }
+    #budget .c-gas, #budget .c-dis { font-size:13px; color:var(--muted); }
+    #budget .c-gas::before { content:"Gastado "; } #budget .c-dis::before { content:"Disponible "; }
+    #budget .c-dis { text-align:right; }
+    #budget .c-bar { grid-column:1/-1; }
+    #budget tfoot tr { display:grid; grid-template-columns:1fr 1fr; gap:4px; padding-top:10px; }
+    #budget tfoot th { border:none; padding:0; }
+    #budget tfoot th:nth-child(1)::after { content:""; } 
+    #budget tfoot th:nth-child(2)::before { content:"Presupuesto "; font-weight:400; color:var(--muted); }
+    #budget tfoot th:nth-child(3)::before { content:"Gastado "; font-weight:400; color:var(--muted); }
+    #budget tfoot th:nth-child(4)::before { content:"Disponible "; font-weight:400; color:var(--muted); }
+    #budget tfoot th:nth-child(5) { display:none; }
+    #budget tfoot th.n { text-align:left; }
+    #daily table, #expenses table { font-size:13px; }
+    #daily th, #daily td, #expenses th, #expenses td { padding:7px 4px; }
+  }
   .login { max-width:360px; margin:60px auto; } .login form { display:grid; gap:10px; }
   .cat { display:inline-flex; align-items:center; gap:8px; }
   .ico { width:20px; height:20px; flex:none; fill:none; stroke:var(--accent); stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
@@ -70,6 +104,7 @@
 </section>
 
 <main id="app" class="hidden">
+  <div id="aviso" class="aviso hidden"></div>
   <section class="card stats" id="stats"></section>
 
 
@@ -151,10 +186,15 @@ function catCell(nombre) {
   return el("span", { className:"cat" }, svg, el("span", { textContent:nombre }));
 }
 
-async function init() {
-  const { data: { session } } = await db.auth.getSession();
-  session ? showApp() : showLogin();
-  db.auth.onAuthStateChange((_e, s) => s ? showApp() : showLogin());
+let sesionActual = null;
+function init() {
+  // No se llama a Supabase dentro del aviso de sesión (bloquea la librería): se difiere con setTimeout.
+  db.auth.onAuthStateChange((evento, s) => {
+    const uid = s ? s.user.id : null;
+    if (uid === sesionActual && evento !== "SIGNED_IN") return;
+    sesionActual = uid;
+    setTimeout(() => uid ? showApp() : showLogin(), 0);
+  });
 }
 
 function showLogin() { $("login").classList.remove("hidden"); $("app").classList.add("hidden"); $("logout").classList.add("hidden"); }
@@ -183,12 +223,14 @@ $("signup").addEventListener("click", async () => {
 });
 $("logout").addEventListener("click", () => db.auth.signOut());
 
+function aviso(t) { const a = $("aviso"); a.textContent = t; a.classList.toggle("hidden", !t); }
 async function load() {
   const [c, g] = await Promise.all([
     db.from("presupuesto").select("*").order("orden"),
     db.from("gastos").select("*").order("fecha", { ascending:false }).order("created_at", { ascending:false })
   ]);
-  if (c.error || g.error) { $("formMsg").textContent = (c.error || g.error).message; return; }
+  if (c.error || g.error) { aviso("No se pudieron cargar los datos: " + (c.error || g.error).message); return; }
+  aviso("");
   categorias = c.data; gastos = g.data;
   render();
 }
@@ -251,11 +293,11 @@ function render() {
     bar.firstChild.style.width = pct + "%";
     bar.firstChild.style.background = b && s > b ? "var(--bad)" : pct > 85 ? "var(--warn)" : "var(--ok)";
     body.append(el("tr", {},
-      el("td", {}, catCell(c.categoria)),
-      el("td", { className:"n" }, input),
-      el("td", { className:"n", textContent:usd(s) }),
-      el("td", { className:"n", textContent:usd(b - s) }),
-      el("td", {}, bar)));
+      el("td", { className:"c-cat" }, catCell(c.categoria)),
+      el("td", { className:"n c-pre" }, input),
+      el("td", { className:"n c-gas", textContent:usd(s) }),
+      el("td", { className:"n c-dis", textContent:usd(b - s) }),
+      el("td", { className:"c-bar" }, bar)));
   });
   const foot = $("budgetFoot"); foot.replaceChildren(el("tr", {},
     el("th", { textContent:"Total" }), el("th", { className:"n", textContent:usd(totB) }),
