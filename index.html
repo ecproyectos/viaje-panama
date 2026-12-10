@@ -121,7 +121,7 @@ const SUPABASE_KEY = "sb_publishable_ZU0f22iuaIZBnzHzIgW6DA_Bki7SLYP";
 
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = id => document.getElementById(id);
-const usd = n => new Intl.NumberFormat("es", { style:"currency", currency:"USD" }).format(n || 0);
+const usd = n => new Intl.NumberFormat("en-US", { style:"currency", currency:"USD" }).format(n || 0);
 let categorias = [], gastos = [];
 
 function el(tag, props = {}, ...kids) {
