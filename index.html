@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Viaje a Panamá · Gastos</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#0f6fff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Panamá">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1c2430; --muted:#6b7686; --line:#e3e7ee; --accent:#0f6fff; --ok:#1a9b5b; --warn:#d98a00; --bad:#d23b3b; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  header { padding:16px 18px; background:var(--card); border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .avatar { width:44px; height:44px; border-radius:50%; object-fit:cover; border:2px solid var(--line); }
+  h1 { font-size:18px; margin:0; } h2 { font-size:16px; margin:0 0 10px; }
+  main { max-width:900px; margin:0 auto; padding:16px; display:grid; gap:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:12px; }
+  .stat small { color:var(--muted); display:block; } .stat b { font-size:22px; }
+  table { width:100%; border-collapse:collapse; } th,td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  th { color:var(--muted); font-weight:600; font-size:13px; } td.n, th.n { text-align:right; white-space:nowrap; }
+  .bar { height:8px; background:var(--line); border-radius:99px; overflow:hidden; min-width:70px; } .bar i { display:block; height:100%; background:var(--ok); }
+  form.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
+  label { display:grid; gap:4px; font-size:13px; color:var(--muted); }
+  input,select,button { font:inherit; padding:9px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--ink); }
+  button { cursor:pointer; background:var(--accent); color:#fff; border-color:var(--accent); font-weight:600; }
+  button.ghost { background:#fff; color:var(--ink); border-color:var(--line); font-weight:500; }
+  button.del { background:#fff; color:var(--bad); border-color:var(--line); padding:4px 8px; }
+  .msg { color:var(--bad); min-height:1.3em; } .hidden { display:none !important; }
+  .login { max-width:360px; margin:60px auto; } .login form { display:grid; gap:10px; }
+  input[type=number] { width:100%; }
+  .budget-input { width:100px; text-align:right; }
+</style>
+</head>
+<body>
+<header>
+  <div style="display:flex;align-items:center;gap:12px"><img src="avatar.jpg" alt="Familia en Panamá" class="avatar"><h1>Viaje a Panamá · 21 dic – 2 ene</h1></div>
+  <button id="logout" class="ghost hidden">Salir</button>
+</header>
+
+<section id="login" class="card login hidden">
+  <h2>Entrar</h2>
+  <form id="loginForm">
+    <label>Correo <input type="email" id="email" required autocomplete="username"></label>
+    <label>Contraseña <input type="password" id="password" required autocomplete="current-password"></label>
+    <button type="submit">Entrar</button>
+    <button type="button" id="signup" class="ghost">Crear cuenta (primera vez)</button>
+    <div class="msg" id="loginMsg"></div>
+  </form>
+</section>
+
+<main id="app" class="hidden">
+  <section class="card stats" id="stats"></section>
+
+  <section class="card">
+    <h2>Presupuesto por categoría</h2>
+    <div style="overflow-x:auto">
+    <table>
+      <thead><tr><th>Categoría</th><th class="n">Presupuesto</th><th class="n">Gastado</th><th class="n">Disponible</th><th>Uso</th></tr></thead>
+      <tbody id="budgetBody"></tbody>
+      <tfoot id="budgetFoot"></tfoot>
+    </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Anotar un gasto</h2>
+    <form id="expenseForm" class="grid">
+      <label>Fecha <input type="date" id="f_fecha" required></label>
+      <label>Concepto <input type="text" id="f_concepto" required maxlength="120"></label>
+      <label>Categoría <select id="f_categoria" required></select></label>
+      <label>Monto (USD) <input type="number" id="f_monto" min="0" step="0.01" required inputmode="decimal"></label>
+      <label>Pagó <select id="f_pago"><option value="">—</option><option>Disley</option><option>Edilberto</option></select></label>
+      <label>Método <select id="f_metodo"><option value="">—</option><option>Efectivo</option><option>Tarjeta</option><option>Transferencia</option></select></label>
+      <label>Notas <input type="text" id="f_notas" maxlength="200"></label>
+      <label>&nbsp;<button type="submit">Agregar</button></label>
+    </form>
+    <div class="msg" id="formMsg"></div>
+  </section>
+
+  <section class="card">
+    <h2>Gastos</h2>
+    <div style="overflow-x:auto">
+    <table>
+      <thead><tr><th>Fecha</th><th>Concepto</th><th>Categoría</th><th class="n">Monto</th><th>Pagó</th><th>Método</th><th></th></tr></thead>
+      <tbody id="expBody"></tbody>
+    </table>
+    </div>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+// ====== CONFIGURACIÓN: pega aquí la URL y la clave publicable (anon/publishable) de tu proyecto Supabase ======
+const SUPABASE_URL = "https://gwiktqmwfufsxlmqwlbo.supabase.co";
+const SUPABASE_KEY = "sb_publishable_ZU0f22iuaIZBnzHzIgW6DA_Bki7SLYP";
+// ===========================================================================================================
+
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = id => document.getElementById(id);
+const usd = n => new Intl.NumberFormat("es", { style:"currency", currency:"USD" }).format(n || 0);
+let categorias = [], gastos = [];
+
+function el(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  Object.assign(e, props);
+  kids.forEach(k => e.append(k));
+  return e;
+}
+
+async function init() {
+  const { data: { session } } = await db.auth.getSession();
+  session ? showApp() : showLogin();
+  db.auth.onAuthStateChange((_e, s) => s ? showApp() : showLogin());
+}
+
+function showLogin() { $("login").classList.remove("hidden"); $("app").classList.add("hidden"); $("logout").classList.add("hidden"); }
+async function showApp() {
+  $("login").classList.add("hidden"); $("app").classList.remove("hidden"); $("logout").classList.remove("hidden");
+  $("f_fecha").value = new Date().toISOString().slice(0, 10);
+  await load();
+}
+
+$("loginForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  $("loginMsg").textContent = "";
+  const { error } = await db.auth.signInWithPassword({ email: $("email").value.trim(), password: $("password").value });
+  if (error) $("loginMsg").textContent = "No se pudo entrar: " + error.message;
+});
+$("signup").addEventListener("click", async () => {
+  $("loginMsg").textContent = "";
+  const { data, error } = await db.auth.signUp({ email: $("email").value.trim(), password: $("password").value });
+  if (error) { $("loginMsg").textContent = "No se pudo crear la cuenta: " + error.message; return; }
+  $("loginMsg").style.color = "var(--ok)";
+  $("loginMsg").textContent = data.session ? "Cuenta creada." : "Cuenta creada. Revisa tu correo para confirmarla y luego entra.";
+});
+$("logout").addEventListener("click", () => db.auth.signOut());
+
+async function load() {
+  const [c, g] = await Promise.all([
+    db.from("presupuesto").select("*").order("orden"),
+    db.from("gastos").select("*").order("fecha", { ascending:false }).order("created_at", { ascending:false })
+  ]);
+  if (c.error || g.error) { $("formMsg").textContent = (c.error || g.error).message; return; }
+  categorias = c.data; gastos = g.data;
+  render();
+}
+
+function render() {
+  const spent = {};
+  gastos.forEach(x => spent[x.categoria] = (spent[x.categoria] || 0) + Number(x.monto));
+  const totB = categorias.reduce((s, c) => s + Number(c.monto), 0);
+  const totG = gastos.reduce((s, x) => s + Number(x.monto), 0);
+
+  const stats = $("stats"); stats.replaceChildren();
+  [["Presupuesto total", usd(totB)], ["Gastado", usd(totG)], ["Disponible", usd(totB - totG)]].forEach(([l, v]) => {
+    const d = el("div", { className:"stat" }, el("small", { textContent:l }), el("b", { textContent:v }));
+    stats.append(d);
+  });
+
+  const body = $("budgetBody"); body.replaceChildren();
+  categorias.forEach(c => {
+    const s = spent[c.categoria] || 0, b = Number(c.monto), pct = b ? Math.min(100, s / b * 100) : 0;
+    const input = el("input", { type:"number", className:"budget-input", min:0, step:"1", value:b });
+    input.addEventListener("change", async () => {
+      const { error } = await db.from("presupuesto").update({ monto: Number(input.value) || 0 }).eq("categoria", c.categoria);
+      if (error) alert(error.message); else load();
+    });
+    const bar = el("div", { className:"bar" }, el("i"));
+    bar.firstChild.style.width = pct + "%";
+    bar.firstChild.style.background = b && s > b ? "var(--bad)" : pct > 85 ? "var(--warn)" : "var(--ok)";
+    body.append(el("tr", {},
+      el("td", { textContent:c.categoria }),
+      el("td", { className:"n" }, input),
+      el("td", { className:"n", textContent:usd(s) }),
+      el("td", { className:"n", textContent:usd(b - s) }),
+      el("td", {}, bar)));
+  });
+  const foot = $("budgetFoot"); foot.replaceChildren(el("tr", {},
+    el("th", { textContent:"Total" }), el("th", { className:"n", textContent:usd(totB) }),
+    el("th", { className:"n", textContent:usd(totG) }), el("th", { className:"n", textContent:usd(totB - totG) }), el("th")));
+
+  const sel = $("f_categoria"), prev = sel.value; sel.replaceChildren();
+  categorias.forEach(c => sel.append(el("option", { textContent:c.categoria, value:c.categoria })));
+  if (prev) sel.value = prev;
+
+  const eb = $("expBody"); eb.replaceChildren();
+  gastos.forEach(x => {
+    const del = el("button", { className:"del", textContent:"Borrar", title:"Borrar gasto" });
+    del.addEventListener("click", async () => {
+      if (!confirm(`¿Borrar "${x.concepto}" (${usd(x.monto)})?`)) return;
+      const { error } = await db.from("gastos").delete().eq("id", x.id);
+      if (error) alert(error.message); else load();
+    });
+    eb.append(el("tr", {},
+      el("td", { textContent:x.fecha || "" }), el("td", { textContent:x.concepto }), el("td", { textContent:x.categoria }),
+      el("td", { className:"n", textContent:usd(x.monto) }), el("td", { textContent:x.pago || "" }),
+      el("td", { textContent:x.metodo || "" }), el("td", {}, del)));
+  });
+}
+
+$("expenseForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  $("formMsg").textContent = "";
+  const row = {
+    fecha: $("f_fecha").value || null, concepto: $("f_concepto").value.trim(), categoria: $("f_categoria").value,
+    monto: Number($("f_monto").value), pago: $("f_pago").value || null, metodo: $("f_metodo").value || null,
+    notas: $("f_notas").value.trim() || null
+  };
+  const { error } = await db.from("gastos").insert(row);
+  if (error) { $("formMsg").textContent = error.message; return; }
+  ["f_concepto", "f_monto", "f_notas"].forEach(i => $(i).value = "");
+  load();
+});
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+init();
+</script>
+</body>
+</html>
