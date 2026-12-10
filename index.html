@@ -65,6 +65,8 @@
 <main id="app" class="hidden">
   <section class="card stats" id="stats"></section>
 
+  <section class="card" id="daily"></section>
+
   <section class="card">
     <h2>Presupuesto por categoría</h2>
     <div style="overflow-x:auto">
@@ -183,6 +185,39 @@ async function load() {
   render();
 }
 
+const META_DIARIA = 150, INICIO_VIAJE = "2026-12-21", DIAS_VIAJE = 13;
+const PREPAGADO = ["Vuelos", "Alojamiento", "Documentos y seguro"]; // ya pagados: no cuentan en la meta diaria
+
+function renderDaily() {
+  const porDia = {};
+  gastos.forEach(x => { if (x.fecha && !PREPAGADO.includes(x.categoria)) porDia[x.fecha] = (porDia[x.fecha] || 0) + Number(x.monto); });
+  const hoy = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const box = $("daily"); box.replaceChildren();
+  box.append(el("h2", { textContent:"Meta diaria: " + usd(META_DIARIA) + " por día" }));
+  box.append(el("p", { style:"margin:0 0 10px;color:var(--muted);font-size:13px", textContent:"Cuenta comida, transporte, paseos, compras, bebé, cumpleaños e imprevistos. No cuenta vuelos, alojamiento ni seguro, que ya están pagados." }));
+  const body = el("tbody");
+  let totalViaje = 0, diasConGasto = 0;
+  for (let i = 0; i < DIAS_VIAJE; i++) {
+    const d = new Date(Date.UTC(2026, 11, 21 + i)), iso = d.toISOString().slice(0, 10);
+    const g = porDia[iso] || 0, pct = Math.min(100, g / META_DIARIA * 100);
+    totalViaje += g; if (g) diasConGasto++;
+    const bar = el("div", { className:"bar" }, el("i"));
+    bar.firstChild.style.width = pct + "%";
+    bar.firstChild.style.background = g > META_DIARIA ? "var(--bad)" : pct > 85 ? "var(--warn)" : "var(--ok)";
+    const etiqueta = d.toLocaleDateString("es", { weekday:"short", day:"numeric", month:"short", timeZone:"UTC" }) + (iso === hoy ? "  · hoy" : "");
+    const tr = el("tr", {}, el("td", { textContent:etiqueta }), el("td", { className:"n", textContent:usd(g) }),
+      el("td", { className:"n", textContent:usd(META_DIARIA - g) }), el("td", {}, bar));
+    if (iso === hoy) tr.style.fontWeight = "700";
+    body.append(tr);
+  }
+  const t = el("table", {}, el("thead", {}, el("tr", {}, el("th", { textContent:"Día" }), el("th", { className:"n", textContent:"Gastado" }),
+    el("th", { className:"n", textContent:"Disponible hoy" }), el("th", { textContent:"Uso de la meta" }))), body);
+  const wrap = el("div", { style:"overflow-x:auto" }, t);
+  box.append(wrap);
+  box.append(el("p", { style:"margin:10px 0 0;font-size:13px;color:var(--muted)",
+    textContent:"Meta del viaje: " + usd(META_DIARIA * DIAS_VIAJE) + " (" + DIAS_VIAJE + " días, 21 dic a 2 ene). Gastado en esos días: " + usd(totalViaje) + "." }));
+}
+
 function render() {
   const spent = {};
   gastos.forEach(x => spent[x.categoria] = (spent[x.categoria] || 0) + Number(x.monto));
@@ -235,6 +270,7 @@ function render() {
       el("td", { className:"n", textContent:usd(x.monto) }), el("td", { textContent:x.pago || "" }),
       el("td", { textContent:x.metodo || "" }), el("td", {}, del)));
   });
+  renderDaily();
 }
 
 $("expenseForm").addEventListener("submit", async e => {
