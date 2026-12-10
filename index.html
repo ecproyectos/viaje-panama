@@ -38,6 +38,13 @@
   button.ghost { background:#fff; color:var(--ink); border-color:var(--line); font-weight:500; }
   button.del { background:#fff; color:var(--bad); border-color:var(--line); padding:4px 8px; }
   .msg { color:var(--bad); min-height:1.3em; } .hidden { display:none !important; }
+  main { max-width:1100px; grid-template-areas:"stats" "formCard" "budget" "daily" "expenses"; }
+  #stats { grid-area:stats; } #formCard { grid-area:formCard; } #budget { grid-area:budget; } #daily { grid-area:daily; } #expenses { grid-area:expenses; }
+  @media (min-width:900px) {
+    main { grid-template-columns:minmax(0,1.6fr) minmax(0,1fr); align-items:start;
+           grid-template-areas:"stats stats" "budget formCard" "daily formCard" "expenses expenses"; }
+    #formCard { position:sticky; top:16px; }
+  }
   .login { max-width:360px; margin:60px auto; } .login form { display:grid; gap:10px; }
   .cat { display:inline-flex; align-items:center; gap:8px; }
   .ico { width:20px; height:20px; flex:none; fill:none; stroke:var(--accent); stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
@@ -66,7 +73,7 @@
   <section class="card stats" id="stats"></section>
 
 
-  <section class="card">
+  <section class="card" id="budget">
     <h2>Presupuesto por categoría</h2>
     <div style="overflow-x:auto">
     <table>
@@ -79,7 +86,7 @@
 
   <section class="card" id="daily"></section>
 
-  <section class="card">
+  <section class="card" id="formCard">
     <h2>Anotar un gasto</h2>
     <form id="expenseForm" class="grid">
       <label>Fecha <input type="date" id="f_fecha" required></label>
@@ -94,7 +101,7 @@
     <div class="msg" id="formMsg"></div>
   </section>
 
-  <section class="card">
+  <section class="card" id="expenses">
     <h2>Gastos</h2>
     <div style="overflow-x:auto">
     <table>
