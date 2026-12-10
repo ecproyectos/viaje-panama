@@ -6,7 +6,8 @@
 <title>Viaje a Panamá · Gastos</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <meta name="theme-color" content="#0f6fff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -21,8 +22,12 @@
   h1 { font-size:18px; margin:0; } h2 { font-size:16px; margin:0 0 10px; }
   main { max-width:900px; margin:0 auto; padding:16px; display:grid; gap:16px; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; }
-  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:12px; }
-  .stat small { color:var(--muted); display:block; } .stat b { font-size:22px; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:12px; background:linear-gradient(135deg,#0f6fff 0%,#0a8f9c 100%); border:none; color:#fff; box-shadow:0 6px 18px rgba(15,111,255,.28); }
+  .stat { background:rgba(255,255,255,.16); border-radius:10px; padding:12px 14px; }
+  .stat small { color:rgba(255,255,255,.85); display:block; font-size:13px; letter-spacing:.02em; text-transform:uppercase; }
+  .stat b { font-size:28px; line-height:1.2; font-weight:700; }
+  .stat.hl { background:#fff; color:#0b6b5e; } .stat.hl small { color:#4b6b66; }
+  .stat.neg { background:#ffe3e3; color:#b42323; } .stat.neg small { color:#9a4b4b; }
   table { width:100%; border-collapse:collapse; } th,td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:middle; }
   th { color:var(--muted); font-weight:600; font-size:13px; } td.n, th.n { text-align:right; white-space:nowrap; }
   .bar { height:8px; background:var(--line); border-radius:99px; overflow:hidden; min-width:70px; } .bar i { display:block; height:100%; background:var(--ok); }
@@ -163,8 +168,9 @@ function render() {
   const totG = gastos.reduce((s, x) => s + Number(x.monto), 0);
 
   const stats = $("stats"); stats.replaceChildren();
-  [["Presupuesto total", usd(totB)], ["Gastado", usd(totG)], ["Disponible", usd(totB - totG)]].forEach(([l, v]) => {
-    const d = el("div", { className:"stat" }, el("small", { textContent:l }), el("b", { textContent:v }));
+  const libre = totB - totG, uso = totB ? Math.round(totG / totB * 100) : 0;
+  [["Presupuesto total", usd(totB), ""], ["Gastado", usd(totG), ""], ["Disponible", usd(libre), libre < 0 ? " neg" : " hl"], ["Usado", uso + "%", ""]].forEach(([l, v, c]) => {
+    const d = el("div", { className:"stat" + c }, el("small", { textContent:l }), el("b", { textContent:v }));
     stats.append(d);
   });
 

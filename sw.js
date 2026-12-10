@@ -1,6 +1,6 @@
 // Guarda solo los archivos de la app para que abra rápido. Los datos (Supabase) siempre vienen de internet.
-const CACHE = "viaje-panama-v2";
-const ARCHIVOS = ["./", "index.html", "manifest.json", "avatar.jpg", "favicon.png", "icon-180.png", "icon-192.png", "icon-512.png"];
+const CACHE = "viaje-panama-v3";
+const ARCHIVOS = ["./", "index.html", "manifest.json", "avatar.jpg", "favicon.png", "icon-180.png", "apple-touch-icon.png", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCHIVOS))); self.skipWaiting(); });
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))));
