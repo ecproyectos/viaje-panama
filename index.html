@@ -39,6 +39,8 @@
   button.del { background:#fff; color:var(--bad); border-color:var(--line); padding:4px 8px; }
   .msg { color:var(--bad); min-height:1.3em; } .hidden { display:none !important; }
   .login { max-width:360px; margin:60px auto; } .login form { display:grid; gap:10px; }
+  .cat { display:inline-flex; align-items:center; gap:8px; }
+  .ico { width:20px; height:20px; flex:none; fill:none; stroke:var(--accent); stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
   input[type=number] { width:100%; }
   .budget-input { width:100px; text-align:right; }
 </style>
@@ -119,6 +121,26 @@ function el(tag, props = {}, ...kids) {
   return e;
 }
 
+const ICONOS = {
+  "Vuelos": '<path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>',
+  "Alojamiento": '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>',
+  "Comida": '<path d="M4 3v7a2 2 0 0 0 4 0V3"/><path d="M6 3v18"/><path d="M18 21V3c-2 1-4 4-4 8 0 2 1 3 4 3"/>',
+  "Transporte local": '<path d="M5 17H3v-5l2-5h14l2 5v5h-2"/><circle cx="7.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/><path d="M3 12h18"/>',
+  "Cumpleaños de la niña": '<path d="M4 21v-8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8"/><path d="M4 16c2 0 2-1.5 4-1.5s2 1.5 4 1.5 2-1.5 4-1.5 2 1.5 4 1.5"/><path d="M2 21h20"/><path d="M12 11V8"/><path d="M12 4c.8.9 1 1.5 0 2.5-1-1-.8-1.6 0-2.5z"/>',
+  "Bebé": '<circle cx="12" cy="12" r="9"/><path d="M8 14c1 1.5 2.5 2 4 2s3-.5 4-2"/><path d="M9 10h.01M15 10h.01"/><path d="M12 3c1.6 0 2.2 1.3 1.3 2.4"/>',
+  "Actividades y paseos": '<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+  "Documentos y seguro": '<path d="M12 3 4.5 6v5.5c0 4.5 3 8 7.5 9.5 4.5-1.5 7.5-5 7.5-9.5V6z"/><path d="m9 12 2 2 4-4"/>',
+  "Compras": '<path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',
+  "Imprevistos": '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="m5.6 5.6 3.9 3.9M14.5 14.5l3.9 3.9M18.4 5.6l-3.9 3.9M9.5 14.5l-3.9 3.9"/>'
+};
+const ICONO_BASE = '<path d="M20 12 12 20a2 2 0 0 1-2.8 0L3 13.8V4h9.8L20 11.2a1 1 0 0 1 0 1.6z"/><circle cx="8" cy="8" r="1.2"/>';
+function catCell(nombre) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("class", "ico"); svg.setAttribute("aria-hidden", "true");
+  svg.innerHTML = ICONOS[nombre] || ICONO_BASE; // solo texto fijo definido arriba, nunca datos de la base
+  return el("span", { className:"cat" }, svg, el("span", { textContent:nombre }));
+}
+
 async function init() {
   const { data: { session } } = await db.auth.getSession();
   session ? showApp() : showLogin();
@@ -186,7 +208,7 @@ function render() {
     bar.firstChild.style.width = pct + "%";
     bar.firstChild.style.background = b && s > b ? "var(--bad)" : pct > 85 ? "var(--warn)" : "var(--ok)";
     body.append(el("tr", {},
-      el("td", { textContent:c.categoria }),
+      el("td", {}, catCell(c.categoria)),
       el("td", { className:"n" }, input),
       el("td", { className:"n", textContent:usd(s) }),
       el("td", { className:"n", textContent:usd(b - s) }),
@@ -209,7 +231,7 @@ function render() {
       if (error) alert(error.message); else load();
     });
     eb.append(el("tr", {},
-      el("td", { textContent:x.fecha || "" }), el("td", { textContent:x.concepto }), el("td", { textContent:x.categoria }),
+      el("td", { textContent:x.fecha || "" }), el("td", { textContent:x.concepto }), el("td", {}, catCell(x.categoria)),
       el("td", { className:"n", textContent:usd(x.monto) }), el("td", { textContent:x.pago || "" }),
       el("td", { textContent:x.metodo || "" }), el("td", {}, del)));
   });
