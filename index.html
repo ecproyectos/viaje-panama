@@ -134,8 +134,12 @@ $("loginForm").addEventListener("submit", async e => {
   if (error) $("loginMsg").textContent = "No se pudo entrar: " + error.message;
 });
 $("signup").addEventListener("click", async () => {
+  $("loginMsg").style.color = "";
   $("loginMsg").textContent = "";
-  const { data, error } = await db.auth.signUp({ email: $("email").value.trim(), password: $("password").value });
+  const email = $("email").value.trim(), password = $("password").value;
+  if (!email || !password) { $("loginMsg").textContent = "Escribe tu correo y una contraseña (mínimo 6 caracteres) antes de crear la cuenta."; return; }
+  if (password.length < 6) { $("loginMsg").textContent = "La contraseña debe tener al menos 6 caracteres."; return; }
+  const { data, error } = await db.auth.signUp({ email, password });
   if (error) { $("loginMsg").textContent = "No se pudo crear la cuenta: " + error.message; return; }
   $("loginMsg").style.color = "var(--ok)";
   $("loginMsg").textContent = data.session ? "Cuenta creada." : "Cuenta creada. Revisa tu correo para confirmarla y luego entra.";
