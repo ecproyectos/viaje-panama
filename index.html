@@ -211,7 +211,7 @@ function renderDaily() {
     body.append(tr);
   }
   const t = el("table", {}, el("thead", {}, el("tr", {}, el("th", { textContent:"Día" }), el("th", { className:"n", textContent:"Gastado" }),
-    el("th", { className:"n", textContent:"Disponible hoy" }), el("th", { textContent:"Uso de la meta" }))), body);
+    el("th", { className:"n", textContent:"Disponible" }), el("th", { textContent:"Uso de la meta" }))), body);
   const wrap = el("div", { style:"overflow-x:auto" }, t);
   box.append(wrap);
   box.append(el("p", { style:"margin:10px 0 0;font-size:13px;color:var(--muted)",
