@@ -224,12 +224,12 @@ function catCell(nombre) {
   return el("span", { className:"cat" }, svg, el("span", { textContent:nombre }));
 }
 
-let sesionActual = null;
+let sesionActual;  // undefined hasta el primer aviso, para que siempre se muestre algo
 function init() {
   // No se llama a Supabase dentro del aviso de sesión (bloquea la librería): se difiere con setTimeout.
   db.auth.onAuthStateChange((evento, s) => {
     const uid = s ? s.user.id : null;
-    if (uid === sesionActual && evento !== "SIGNED_IN") return;
+    if (sesionActual !== undefined && uid === sesionActual && evento !== "SIGNED_IN") return;
     sesionActual = uid;
     setTimeout(() => uid ? showApp() : showLogin(), 0);
   });
