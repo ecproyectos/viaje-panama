@@ -104,6 +104,7 @@
     .sheet.open .sheet-panel { transform:translate(-50%,-50%); opacity:1; }
     .sheet-grip { display:none; }
   }
+  button.link { background:none; border:none; color:var(--accent); font-weight:500; padding:4px; }
   .login { max-width:360px; margin:60px auto; } .login form { display:grid; gap:10px; }
   .cat { display:inline-flex; align-items:center; gap:8px; }
   .ico { width:20px; height:20px; flex:none; fill:none; stroke:var(--accent); stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
@@ -124,7 +125,18 @@
     <label>Contraseña <input type="password" id="password" required autocomplete="current-password"></label>
     <button type="submit">Entrar</button>
     <button type="button" id="signup" class="ghost">Crear cuenta (primera vez)</button>
+    <button type="button" id="olvide" class="link">¿Olvidaste tu contraseña?</button>
     <div class="msg" id="loginMsg"></div>
+  </form>
+</section>
+
+<section id="nuevaClave" class="card login hidden">
+  <h2>Nueva contraseña</h2>
+  <form id="claveForm">
+    <label>Nueva contraseña <input type="password" id="clave1" required minlength="6" autocomplete="new-password"></label>
+    <label>Repítela <input type="password" id="clave2" required minlength="6" autocomplete="new-password"></label>
+    <button type="submit">Guardar contraseña</button>
+    <div class="msg" id="claveMsg"></div>
   </form>
 </section>
 
@@ -224,10 +236,21 @@ function catCell(nombre) {
   return el("span", { className:"cat" }, svg, el("span", { textContent:nombre }));
 }
 
-let sesionActual;  // undefined hasta el primer aviso, para que siempre se muestre algo
+let sesionActual, modoRecuperar = /type=recovery/.test(location.hash);
+function showNuevaClave() {
+  ["login", "app"].forEach(i => $(i).classList.add("hidden")); $("fab").classList.add("hidden");
+  $("nuevaClave").classList.remove("hidden"); setTimeout(() => $("clave1").focus(), 50);
+}  // undefined hasta el primer aviso, para que siempre se muestre algo
 function init() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get("error")) {
+    history.replaceState(null, "", location.pathname);
+    setTimeout(() => { $("loginMsg").textContent = "El enlace del correo no es válido o ya caducó. Pide otro con «¿Olvidaste tu contraseña?»."; }, 0);
+  }
   // No se llama a Supabase dentro del aviso de sesión (bloquea la librería): se difiere con setTimeout.
   db.auth.onAuthStateChange((evento, s) => {
+    if (evento === "PASSWORD_RECOVERY") { modoRecuperar = true; setTimeout(showNuevaClave, 0); return; }
+    if (modoRecuperar) return;
     const uid = s ? s.user.id : null;
     if (sesionActual !== undefined && uid === sesionActual && evento !== "SIGNED_IN") return;
     sesionActual = uid;
@@ -235,8 +258,9 @@ function init() {
   });
 }
 
-function showLogin() { cerrarHoja(); $("fab").classList.add("hidden"); $("login").classList.remove("hidden"); $("app").classList.add("hidden"); $("logout").classList.add("hidden"); }
+function showLogin() { $("nuevaClave").classList.add("hidden"); cerrarHoja(); $("fab").classList.add("hidden"); $("login").classList.remove("hidden"); $("app").classList.add("hidden"); $("logout").classList.add("hidden"); }
 async function showApp() {
+  $("nuevaClave").classList.add("hidden");
   $("login").classList.add("hidden"); $("app").classList.remove("hidden"); $("logout").classList.remove("hidden"); $("fab").classList.remove("hidden");
   $("f_fecha").value = new Date().toISOString().slice(0, 10);
   await load();
@@ -258,6 +282,25 @@ $("signup").addEventListener("click", async () => {
   if (error) { $("loginMsg").textContent = "No se pudo crear la cuenta: " + error.message; return; }
   $("loginMsg").style.color = "var(--ok)";
   $("loginMsg").textContent = data.session ? "Cuenta creada." : "Cuenta creada. Revisa tu correo para confirmarla y luego entra.";
+});
+$("olvide").addEventListener("click", async () => {
+  const m = $("loginMsg"); m.style.color = ""; 
+  const email = $("email").value.trim();
+  if (!email) { m.textContent = "Escribe tu correo arriba y vuelve a pulsar aquí."; return; }
+  const { error } = await db.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+  if (error) { m.textContent = "No se pudo enviar: " + error.message; return; }
+  m.style.color = "var(--ok)";
+  m.textContent = "Te enviamos un correo. Ábrelo y pulsa el enlace para elegir una contraseña nueva.";
+});
+$("claveForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const m = $("claveMsg"); m.style.color = "";
+  if ($("clave1").value !== $("clave2").value) { m.textContent = "Las dos contraseñas no coinciden."; return; }
+  const { error } = await db.auth.updateUser({ password: $("clave1").value });
+  if (error) { m.textContent = "No se pudo guardar: " + error.message; return; }
+  modoRecuperar = false; $("nuevaClave").classList.add("hidden");
+  history.replaceState(null, "", location.pathname);
+  showApp();
 });
 $("logout").addEventListener("click", () => db.auth.signOut());
 
