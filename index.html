@@ -41,11 +41,11 @@
   button.ghost { background:#fff; color:var(--ink); border-color:var(--line); font-weight:500; }
   button.del { background:#fff; color:var(--bad); border-color:var(--line); padding:4px 8px; }
   .msg { color:var(--bad); min-height:1.3em; } .hidden { display:none !important; }
-  main { padding-bottom:96px; max-width:1100px; grid-template-areas:"stats" "formCard" "budget" "daily" "expenses"; }
-  #stats { grid-area:stats; } #formCard { grid-area:formCard; } #budget { grid-area:budget; } #daily { grid-area:daily; } #expenses { grid-area:expenses; }
+  main { padding-bottom:96px; max-width:1100px; grid-template-areas:"aviso" "stats" "formCard" "budget" "daily" "expenses"; }
+  #aviso { grid-area:aviso; } #stats { grid-area:stats; } #formCard { grid-area:formCard; } #budget { grid-area:budget; } #daily { grid-area:daily; } #expenses { grid-area:expenses; }
   @media (min-width:900px) {
     main { grid-template-columns:minmax(0,1.6fr) minmax(0,1fr); align-items:start;
-           grid-template-areas:"stats stats" "budget formCard" "daily formCard" "expenses expenses"; }
+           grid-template-areas:"aviso aviso" "stats stats" "budget formCard" "daily formCard" "expenses expenses"; }
     #formCard { position:sticky; top:16px; }
   }
   .aviso { grid-column:1/-1; background:#ffe3e3; color:#b42323; border-radius:10px; padding:10px 14px; }
@@ -78,7 +78,19 @@
     #budget tfoot th:nth-child(4)::before { content:"Disponible "; font-weight:400; color:var(--muted); }
     #budget tfoot th:nth-child(5) { display:none; }
     #budget tfoot th.n { text-align:left; }
-    #daily table, #expenses table { font-size:13px; }
+    #daily table { font-size:13px; }
+    /* Gastos como tarjetas */
+    #expenses thead { display:none; }
+    #expenses table, #expenses tbody { display:block; }
+    #expenses tbody tr { display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"con mon" "met acc"; gap:4px 10px; padding:10px 0; border-bottom:1px solid var(--line); }
+    #expenses tbody td { border:none; padding:0; }
+    #expenses td:nth-child(1) { grid-area:met; font-size:13px; color:var(--muted); align-self:center; }
+    #expenses td:nth-child(2) { grid-area:con; font-weight:600; }
+    #expenses td:nth-child(3) { display:none; }
+    #expenses td:nth-child(4) { grid-area:mon; font-weight:700; }
+    #expenses td:nth-child(5), #expenses td:nth-child(6) { display:none; }
+    #expenses td:nth-child(7) { grid-area:acc; }
+    #expenses td.acciones button { padding:6px 10px; font-size:14px; }
     #daily th, #daily td, #expenses th, #expenses td { padding:7px 4px; }
   }
   .btn-add { width:100%; display:flex; align-items:center; justify-content:center; gap:10px; padding:16px; font-size:17px; font-weight:700; border-radius:12px;
@@ -110,6 +122,12 @@
   .btn-scan svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; }
   .btn-scan.ocupado { opacity:.6; pointer-events:none; }
   .scan-msg { font-size:13px; color:var(--muted); min-height:1.2em; margin:0 0 8px; }
+  .aviso.info { background:#e7f0ff; color:#0b4fb3; }
+  td.acciones { white-space:nowrap; } td.acciones button { margin-left:4px; }
+  button.edit { background:#fff; color:var(--accent); border-color:var(--line); padding:4px 8px; }
+  .pend { display:inline-block; margin-left:6px; font-size:11px; padding:1px 6px; border-radius:99px; background:#fff3d6; color:#8a5a00; }
+  .solo-movil { display:none; }
+  @media (max-width:640px) { .solo-movil { display:inline; } }
   .login { max-width:360px; margin:60px auto; } .login form { display:grid; gap:10px; }
   .cat { display:inline-flex; align-items:center; gap:8px; }
   .ico { width:20px; height:20px; flex:none; fill:none; stroke:var(--accent); stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
@@ -315,16 +333,76 @@ $("claveForm").addEventListener("submit", async e => {
 });
 $("logout").addEventListener("click", () => db.auth.signOut());
 
-function aviso(t) { const a = $("aviso"); a.textContent = t; a.classList.toggle("hidden", !t); }
+function aviso(t, tipo) { const a = $("aviso"); a.textContent = t; a.classList.toggle("hidden", !t); a.classList.toggle("info", tipo === "info"); }
+// ---- Sin conexión: últimos datos guardados y cola de cambios pendientes
+const LS = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+             set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+const esDeRed = err => !navigator.onLine || /fetch|network|load failed|timed? ?out|conexi/i.test(String(err && (err.message || err)));
+let pendientes = LS.get("pendientes", []);   // [{op:"insert"|"update"|"delete", id, row}]
+function guardarPendientes() { LS.set("pendientes", pendientes); }
+function aplicarPendientes(lista) {
+  let g = lista.slice();
+  for (const p of pendientes) {
+    if (p.op === "insert") g.unshift({ ...p.row, id: p.id, pendiente: true });
+    if (p.op === "update") g = g.map(x => x.id === p.id ? { ...x, ...p.row, pendiente: true } : x);
+    if (p.op === "delete") g = g.filter(x => x.id !== p.id);
+  }
+  return g;
+}
+function nuevoCambio(op, id, row) {
+  const temp = String(id).startsWith("tmp-");
+  if (op === "insert") pendientes.push({ op, id, row });
+  else if (temp) {   // un gasto que aún no se envió: se cambia en la cola misma
+    const i = pendientes.findIndex(p => p.op === "insert" && p.id === id);
+    if (op === "delete") pendientes.splice(i, 1); else pendientes[i].row = { ...pendientes[i].row, ...row };
+  } else {
+    pendientes = pendientes.filter(p => !(p.id === id && p.op === "update"));
+    pendientes.push({ op, id, row });
+  }
+  guardarPendientes();
+}
+let sincronizando = false;
+async function sincronizar() {
+  if (sincronizando || !pendientes.length || !navigator.onLine) return;
+  sincronizando = true;
+  try {
+    while (pendientes.length) {
+      const p = pendientes[0];
+      const r = p.op === "insert" ? await db.from("gastos").insert(p.row)
+              : p.op === "update" ? await db.from("gastos").update(p.row).eq("id", p.id)
+              : await db.from("gastos").delete().eq("id", p.id);
+      if (r.error) { if (esDeRed(r.error)) break; aviso("Un cambio no se pudo guardar y se descartó: " + r.error.message); }
+      pendientes.shift(); guardarPendientes();
+    }
+  } finally { sincronizando = false; }
+}
+window.addEventListener("online", async () => { await sincronizar(); load(); });
+window.addEventListener("offline", () => { categorias.length && render(); });
+
 async function load() {
-  const [c, g] = await Promise.all([
-    db.from("presupuesto").select("*").order("orden"),
-    db.from("gastos").select("*").order("fecha", { ascending:false }).order("created_at", { ascending:false })
-  ]);
-  if (c.error || g.error) { aviso("No se pudieron cargar los datos: " + (c.error || g.error).message); return; }
-  aviso("");
-  categorias = c.data; gastos = g.data;
+  await sincronizar();
+  let c, g;
+  try {
+    [c, g] = await Promise.all([
+      db.from("presupuesto").select("*").order("orden"),
+      db.from("gastos").select("*").order("fecha", { ascending:false }).order("created_at", { ascending:false })
+    ]);
+  } catch (err) { c = { error: err }; }
+  const error = c.error || (g && g.error);
+  if (error) {
+    const cache = LS.get("datos", null);
+    if (esDeRed(error) && cache) { categorias = cache.categorias; gastos = aplicarPendientes(cache.gastos); render(); return; }
+    aviso("No se pudieron cargar los datos: " + error.message); return;
+  }
+  LS.set("datos", { categorias: c.data, gastos: g.data, cuando: Date.now() });
+  categorias = c.data; gastos = aplicarPendientes(g.data);
   render();
+}
+function estadoConexion() {
+  const n = pendientes.length, cache = LS.get("datos", null);
+  if (!navigator.onLine) aviso("Sin conexión. Puedes anotar y editar gastos: se envían solos al volver la señal." + (n ? " Pendientes: " + n + "." : ""), "info");
+  else if (n) aviso("Enviando " + n + " cambio" + (n > 1 ? "s" : "") + " pendiente" + (n > 1 ? "s" : "") + "…", "info");
+  else aviso("");
 }
 
 const META_DIARIA = 150, INICIO_VIAJE = "2026-12-21", DIAS_VIAJE = 13;
@@ -361,6 +439,7 @@ function renderDaily() {
 }
 
 function render() {
+  estadoConexion();
   const spent = {};
   gastos.forEach(x => spent[x.categoria] = (spent[x.categoria] || 0) + Number(x.monto));
   const totB = categorias.reduce((s, c) => s + Number(c.monto), 0);
@@ -379,7 +458,7 @@ function render() {
     const input = el("input", { type:"number", className:"budget-input", min:0, step:"1", value:b });
     input.addEventListener("change", async () => {
       const { error } = await db.from("presupuesto").update({ monto: Number(input.value) || 0 }).eq("categoria", c.categoria);
-      if (error) alert(error.message); else load();
+      if (error) { alert(esDeRed(error) ? "El presupuesto solo se puede cambiar con conexión." : error.message); input.value = b; } else load();
     });
     const bar = el("div", { className:"bar" }, el("i"));
     bar.firstChild.style.width = pct + "%";
@@ -401,16 +480,24 @@ function render() {
 
   const eb = $("expBody"); eb.replaceChildren();
   gastos.forEach(x => {
+    const edit = el("button", { className:"edit", textContent:"Editar", title:"Editar gasto" });
+    edit.addEventListener("click", () => abrirHoja(x));
     const del = el("button", { className:"del", textContent:"Borrar", title:"Borrar gasto" });
     del.addEventListener("click", async () => {
       if (!confirm(`¿Borrar "${x.concepto}" (${usd(x.monto)})?`)) return;
+      if (String(x.id).startsWith("tmp-")) { nuevoCambio("delete", x.id); return load(); }
       const { error } = await db.from("gastos").delete().eq("id", x.id);
+      if (error && esDeRed(error)) { nuevoCambio("delete", x.id); return load(); }
       if (error) alert(error.message); else load();
     });
+    const concepto = el("td", { textContent:x.concepto });
+    if (x.pendiente) concepto.append(el("span", { className:"pend", textContent:"sin enviar" }));
+    const fecha = el("td", { textContent:(x.fecha || "Sin fecha") });
+    fecha.append(el("span", { className:"solo-movil", textContent:" · " + x.categoria }));
     eb.append(el("tr", {},
-      el("td", { textContent:x.fecha || "" }), el("td", { textContent:x.concepto }), el("td", {}, catCell(x.categoria)),
+      fecha, concepto, el("td", {}, catCell(x.categoria)),
       el("td", { className:"n", textContent:usd(x.monto) }), el("td", { textContent:x.pago || "" }),
-      el("td", { textContent:x.metodo || "" }), el("td", {}, del)));
+      el("td", { textContent:x.metodo || "" }), el("td", { className:"acciones" }, edit, del)));
   });
   renderDaily();
 }
@@ -423,7 +510,15 @@ $("expenseForm").addEventListener("submit", async e => {
     monto: Number($("f_monto").value), pago: $("f_pago").value || null, metodo: $("f_metodo").value || null,
     notas: $("f_notas").value.trim() || null
   };
-  const { error } = await db.from("gastos").insert(row);
+  if (!row.concepto || !(row.monto > 0)) { $("formMsg").textContent = "Escribe el concepto y un monto mayor que 0."; return; }
+  const id = editandoId;
+  let error = null;
+  if (id && String(id).startsWith("tmp-")) nuevoCambio("update", id, row);
+  else {
+    try { ({ error } = id ? await db.from("gastos").update(row).eq("id", id) : await db.from("gastos").insert(row)); }
+    catch (err) { error = err; }
+    if (error && esDeRed(error)) { nuevoCambio(id ? "update" : "insert", id || "tmp-" + Date.now(), row); error = null; }
+  }
   if (error) { $("formMsg").textContent = error.message; return; }
   ["f_concepto", "f_monto", "f_notas"].forEach(i => $(i).value = "");
   cerrarHoja();
@@ -506,8 +601,20 @@ $("fotoComprobante").addEventListener("change", async e => {
     msg.style.color = "var(--bad)"; msg.textContent = "No pude leer la foto (" + err.message + "). Anota el gasto a mano.";
   } finally { btn.classList.remove("ocupado"); $("scanTxt").textContent = "Escanear comprobante"; }
 });
-function abrirHoja() {
+let editandoId = null, editandoAntes = false;
+function abrirHoja(gasto) {
   $("formMsg").textContent = ""; $("scanMsg").textContent = "";
+  const editar = gasto && gasto.id !== undefined && gasto.concepto !== undefined;
+  editandoId = editar ? gasto.id : null;
+  $("sheetTitle").textContent = editar ? "Editar gasto" : "Agregar gasto";
+  document.querySelector('#expenseForm button[type=submit]').textContent = editar ? "Guardar cambios" : "Guardar gasto";
+  document.querySelector(".btn-scan").classList.toggle("hidden", editar);
+  if (editar) {
+    $("f_fecha").value = gasto.fecha || ""; $("f_concepto").value = gasto.concepto || ""; $("f_categoria").value = gasto.categoria;
+    $("f_monto").value = Number(gasto.monto).toFixed(2); $("f_pago").value = gasto.pago || ""; $("f_metodo").value = gasto.metodo || "";
+    $("f_notas").value = gasto.notas || "";
+  } else if (editandoAntes) { ["f_concepto", "f_monto", "f_notas"].forEach(i => $(i).value = ""); $("f_pago").value = ""; $("f_metodo").value = ""; $("f_fecha").value = ""; }
+  editandoAntes = editar;
   if (!$("f_fecha").value) $("f_fecha").value = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   $("sheet").classList.add("open"); $("sheet").setAttribute("aria-hidden", "false");
   document.body.classList.add("sheet-abierta"); $("fab").classList.add("hidden");
@@ -518,7 +625,7 @@ function cerrarHoja() {
   document.body.classList.remove("sheet-abierta");
   if (!$("app").classList.contains("hidden")) $("fab").classList.remove("hidden");
 }
-document.querySelectorAll("[data-abrir]").forEach(b => b.addEventListener("click", abrirHoja));
+document.querySelectorAll("[data-abrir]").forEach(b => b.addEventListener("click", () => abrirHoja()));
 document.querySelectorAll("[data-cerrar]").forEach(b => b.addEventListener("click", cerrarHoja));
 document.addEventListener("keydown", e => { if (e.key === "Escape") cerrarHoja(); });
 init();
