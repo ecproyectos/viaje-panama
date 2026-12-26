@@ -1,6 +1,6 @@
 // Guarda los archivos de la app y la librería de Supabase para que abra sin conexión.
 // Los datos se guardan aparte, en el propio navegador (localStorage).
-const CACHE = "viaje-panama-v16";
+const CACHE = "viaje-panama-v17";
 const ARCHIVOS = ["./", "index.html", "manifest.json", "avatar.jpg", "favicon.png", "icon-180.png", "apple-touch-icon.png", "icon-192.png", "icon-512.png",
   "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCHIVOS))); self.skipWaiting(); });

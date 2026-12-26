@@ -475,8 +475,9 @@ function render() {
     el("th", { className:"n", textContent:usd(totG) }), el("th", { className:"n", textContent:usd(totB - totG) }), el("th")));
 
   const sel = $("f_categoria"), prev = sel.value; sel.replaceChildren();
+  sel.append(el("option", { textContent:"Elige una categoría", value:"", disabled:true }));
   categorias.forEach(c => sel.append(el("option", { textContent:c.categoria, value:c.categoria })));
-  if (prev) sel.value = prev;
+  sel.value = prev || "";
 
   const eb = $("expBody"); eb.replaceChildren();
   gastos.forEach(x => {
@@ -511,6 +512,7 @@ $("expenseForm").addEventListener("submit", async e => {
     notas: $("f_notas").value.trim() || null
   };
   if (!row.concepto || !(row.monto > 0)) { $("formMsg").textContent = "Escribe el concepto y un monto mayor que 0."; return; }
+  if (!row.categoria) { $("formMsg").textContent = "Elige una categoría."; $("f_categoria").focus(); return; }
   const id = editandoId;
   let error = null;
   if (id && String(id).startsWith("tmp-")) nuevoCambio("update", id, row);
@@ -520,7 +522,7 @@ $("expenseForm").addEventListener("submit", async e => {
     if (error && esDeRed(error)) { nuevoCambio(id ? "update" : "insert", id || "tmp-" + Date.now(), row); error = null; }
   }
   if (error) { $("formMsg").textContent = error.message; return; }
-  ["f_concepto", "f_monto", "f_notas"].forEach(i => $(i).value = "");
+  ["f_concepto", "f_monto", "f_notas", "f_categoria"].forEach(i => $(i).value = "");
   cerrarHoja();
   load();
 });
